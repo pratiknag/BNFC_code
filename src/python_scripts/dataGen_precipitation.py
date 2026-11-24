@@ -111,7 +111,7 @@ def write_csv(path, coords, values):
 def main():
     parser = argparse.ArgumentParser(description="ERA5 precipitation copula data")
     parser.add_argument("--era5_dir", type=str,
-                        default="../FNO-DSTM-EnKF/datasets/precip_reanalysis_datasets",
+                        default="era5/",
                         help="folder with era5_precipitation_<year>/ subfolders")
     parser.add_argument("--out_dir", type=str, default="application_precipitation/")
     parser.add_argument("--first_year", type=int, default=1994)

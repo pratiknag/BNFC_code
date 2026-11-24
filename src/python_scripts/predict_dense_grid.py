@@ -85,6 +85,8 @@ def main():
     parser.add_argument("--L", type=int, default=200, help="factor draws per predictive draw")
     parser.add_argument("--y_min", type=float, default=0.0)
     parser.add_argument("--seed", type=int, default=123)
+    parser.add_argument("--weights", choices=["sgmcmc", "map"], default="sgmcmc",
+                        help="pSGLD weight samples, or the fitted network only")
     args = parser.parse_args()
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
@@ -100,7 +102,7 @@ def main():
     grid_dense = dense_grid(args.G, meta)
 
     neural_sampler, _, loc, log_scale, cov_params = load_models(args.data_path, args.factor)
-    nets = load_weight_samples(args.data_path, args.factor, neural_sampler)
+    nets = load_weight_samples(args.data_path, args.factor, neural_sampler, args.weights)
     if args.R % len(nets):
         raise SystemExit(f"R={args.R} is not divisible by {len(nets)} weight samples")
     ct = torch.tensor(coords_obs, device=device)

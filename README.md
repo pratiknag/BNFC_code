@@ -25,8 +25,8 @@
 This repository contains the code that produces every numerical result, table and figure in the
 manuscript *Bayesian Neural Factor Copula Model for Spatial Data* and its Supplementary
 Material:
-- the **simulation study**: Section 5.1 of the manuscript and Section S6 of the supplement;
-- the **ERA5 precipitation application**: Sections 5.2–5.3 and S7–S8.
+- the **simulation study**: Section 5.1 of the manuscript and Section S5 of the supplement;
+- the **ERA5 precipitation application**: Sections 5.2–5.3 and S6–S7.
 
 Two shell scripts run the whole workflow, from data generation to the final tables and figures.
 
@@ -206,9 +206,10 @@ ERA5_DIR=era5/ setsid nohup bash run_application.sh > logs/run_application.log 2
 5. **Tables and figures.**
    - `plot_BNFC_results.py`, `plot_calibration.py` and `factor_posterior.py`.
    - Paired comparisons (`compare_M1_M2.py`).
-   - The rows of Table 1 (`make_main_tables.py`).
+   - The rows of Table 1 (`make_main_tables.py`) and the bodies of Tables S2 and S5
+     (`make_supp_sim_all_table.py`, `make_supp_n25_table.py`).
 6. **Bayesian transport map** at the observed locations (`transport_map_baseline.py`, CPU).
-7. **Tail-flexibility figures** of Section S3 (`Copula_tail_dependence.py`).
+7. **Tail-flexibility figures** S1–S2 (`Copula_tail_dependence.py`).
 
 </details>
 
@@ -227,11 +228,13 @@ ERA5_DIR=era5/ setsid nohup bash run_application.sh > logs/run_application.log 2
    `configs/bnfc_application.conf`. The Gaussian loading copula is fitted with K = 25 and 49,
    followed by the gamma loading copula.
 6. **Predictions, held-out log scores, paired comparisons.**
-7. **Tables and figures.** These include the rows of Table 2. The ETOPO1 relief is downloaded
+7. **Tables and figures.** These include the rows of Table 2 and the body of Table S8
+   (`make_supp_app_all_table.py`). The ETOPO1 relief is downloaded
    automatically.
 8. **Complete data.** BNFC (nonstat) is fitted to all 1,024 locations with the Vecchia
-   approximation (m = 30). The script then predicts on an 80 × 80 grid and runs the timing
-   benchmark.
+   approximation (m = 30). The script then predicts on an 80 × 80 grid, runs the timing
+   benchmark (Table S10) and the check of the Vecchia variances (Table S9,
+   `vecchia_renorm_check.py`).
 9. **Bayesian transport map** on the 2,000 most recent training days, with 100 Adam steps.
 
 </details>
@@ -280,21 +283,22 @@ was typeset from the listed files.
 | Table S1 | positioning among related approaches | literature review, no code |
 | Figures S1–S2 | tail flexibility | `results/figures/zeta_plot.png`, `correlation_matrices.png` |
 | Figure S3 | predictions for one test replicate | `results/figures/heatmaps_simulations_{gamma,signchange,mixgamma}_rep2000.png` |
-| Table S2 | all simulation models | `results/figures/summary_table.tex` |
+| Table S2 | all simulation models | `results/supp_sim_all_rows.tex` (`make_supp_sim_all_table.py`) |
 | Figure S4, Table S3 | calibration, 100 conditioning locations | `results/figures/calibration.png`, `calibration_table.tex` |
 | Table S4 | calibration, 25 conditioning locations | `results_n25/figures/calibration_table.tex`, `calibration.png` |
 | Figure S5 | PIT histograms | `results/figures/pit_histograms.png`, `results_n25/figures/pit_histograms.png` |
-| Table S5, Figure S6 | 25 conditioning locations | `results_n25/figures/summary_table.tex`, `heatmaps_simulations_mixgamma_rep2000.png` |
+| Table S5, Figure S6 | 25 conditioning locations | `results_n25/figures/summary_table_n25.tex` (`make_supp_n25_table.py`), `results_n25/figures/heatmaps_simulations_mixgamma_rep2000.png` |
 | Table S6 | Bayesian transport map | assembled from `results_M1_M2/transport_map/comparison.csv`, `results_M1_M2/transport_map_application/comparison.csv` |
 | Figure S7 | factor posterior along a transect | `results/figures/factor_posterior.png` |
 | Table S7 | selection of the BNFC settings | assembled from `experiments/bnfc_sim/validation_summary.csv`, `selected.csv` |
-| Table S8 | all ERA5 models | assembled from `results_M1_M2/application/application_precipitation_v2/comparison.csv`, `predictions.npz`, `application_precipitation_v2/models/*.json` |
+| Table S8 | all ERA5 models | `results_application/figures/supp_app_all_rows.tex` (`make_supp_app_all_table.py`) |
 | Figure S8 | implied and empirical dependence | `results_application/figures/inference_dependence.png` |
 | Figure S9 | factor over the test period | `results_application/figures/inference_factor_timeseries.png` |
-| Table S9 | computing times, exact and Vecchia | `results_application_full/benchmark/vecchia_benchmark.csv` |
+| Table S9 | Vecchia variances and log-density error, with and without renormalization | `results_application_full/benchmark/vecchia_renorm_check_exponential.csv` (`vecchia_renorm_check.py`) |
+| Table S10 | computing times, exact and Vecchia | `results_application_full/benchmark/vecchia_benchmark.csv` |
 | Figure S10 | complete-data predictions, 80 × 80 grid | `results_application_full/dense/map_dense_2024-07-02.png` |
 
-Some numbers in the text of Sections 5.3 and S7 come from three summary files in
+Some numbers in the text of Sections 5.3 and S6 come from three summary files in
 `results_application/figures/`: `inference_summary.json`, `bayes_insights.json` and
 `topography_summary.json`.
 
@@ -327,6 +331,8 @@ Some numbers in the text of Sections 5.3 and S7 come from three summary files in
 | `transport_map_baseline.py` | Bayesian transport map (`batram`) |
 | `heldout_loglik.py`, `compare_M1_M2.py` | held-out copula log score, Vecchia benchmark, paired comparisons |
 | `make_main_tables.py` | rows of Tables 1 and 2 of the manuscript |
+| `make_supp_sim_all_table.py`, `make_supp_n25_table.py`, `make_supp_app_all_table.py` | bodies of Tables S2, S5 and S8 of the supplement |
+| `vecchia_renorm_check.py` | Vecchia variances and log-density error (Table S9) |
 | `plot_BNFC_results.py`, `plot_calibration.py`, `factor_posterior.py`, `Copula_tail_dependence.py` | simulation tables and figures |
 | `plot_application.py`, `plot_application_nugget_map.py`, `application_bayes_insights.py`, `application_topography.py`, `predict_dense_grid.py` | application tables and figures |
 | `bnfc_app_experiment.py` | helper of the application selection runs |

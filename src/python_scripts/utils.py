@@ -1338,11 +1338,23 @@ class VecchiaFactor:
         r' Sigma^{-1} r ~ |U' r|^2,   log|Sigma| ~ -2 sum_i log U_ii,
 
     at cost O(n m) per residual.
+
+    renormalize=True replaces the approximate covariance C = (U U')^{-1}, whose
+    diagonal d is not exactly one, by the correlation matrix D^{-1} C D^{-1},
+    D = diag(d)^{1/2}. Its inverse is D U U' D, so that
+
+        r' R^{-1} r = |U' D r|^2,   log|R| = -2 sum_i log U_ii - sum_i log d_i.
+
+    d is computed once per factor U (i.e. per update of the range and nugget) from
+    the triangular factor of the precision in the maximin order, L = A[:, order]
+    with A r = U' r, as d_order = rowsums(L^{-1} o L^{-1}); it is differentiable
+    in U and shared by all residuals.
     """
 
-    def __init__(self, coords, m, device="cpu"):
+    def __init__(self, coords, m, device="cpu", renormalize=False):
         coords = np.asarray(coords, dtype=np.float64)
         self.n, self.m = len(coords), m
+        self.renormalize = renormalize
         self.order = maxmin_order(coords)
         nbr = vecchia_neighbours(coords[self.order], m)
         self.mask = torch.tensor(nbr >= 0, device=device)                     # (n, m+1)
@@ -1374,20 +1386,41 @@ class VecchiaFactor:
         U = v / torch.sqrt(v[:, :1])
         return torch.where(mk, U, torch.zeros_like(U))
 
+    def variances(self, U):
+        """Diagonal of the approximate covariance (U U')^{-1}, (n,) in the original order."""
+        mk = self.mask.to(U.device)
+        A = torch.zeros(self.n, self.n, dtype=U.dtype, device=U.device)
+        rows = torch.arange(self.n, device=U.device)[:, None].expand_as(self.idx)[mk]
+        A = A.index_put((rows, self.idx.to(U.device)[mk]), U[mk])           # A r = U' r
+        order = torch.as_tensor(self.order, device=U.device)
+        L = A[:, order]                                                      # lower triangular
+        eye = torch.eye(self.n, dtype=U.dtype, device=U.device)
+        Linv = torch.linalg.solve_triangular(L, eye, upper=False)
+        d_ord = (Linv ** 2).sum(1)                                           # Var of ordered i
+        d = torch.empty_like(d_ord)
+        d[order] = d_ord
+        return d
+
     def quad_logdet(self, r, U):
         """
         r: (..., n) residuals in the original order. Returns (|U' r|^2 (...), log|Sigma|).
         z = U' r is computed as a sparse-dense product, z_i = sum_j U[i, j] r[idx[i, j]],
         so that memory is O(rows x n) rather than O(rows x n x m); gradients flow to
-        both r and U (and hence to the range and nugget).
+        both r and U (and hence to the range and nugget). With renormalize=True, Sigma
+        is the renormalized correlation matrix D^{-1} (U U')^{-1} D^{-1}.
         """
         mk = self.mask.to(U.device)
         rows = torch.arange(self.n, device=U.device)[:, None].expand_as(self.idx)[mk]
         Usp = torch.sparse_coo_tensor(torch.stack((rows, self.idx.to(U.device)[mk])), U[mk],
                                       (self.n, self.n))
+        logdet = -2.0 * torch.log(U[:, 0]).sum()
+        if self.renormalize:
+            d = self.variances(U)
+            r = r * torch.sqrt(d).to(r.dtype)
+            logdet = logdet - torch.log(d).sum()
         flat = r.reshape(-1, self.n)
         z = torch.sparse.mm(Usp, flat.T).T.reshape(r.shape)                  # (..., n)
-        return (z ** 2).sum(-1), -2.0 * torch.log(U[:, 0]).sum()
+        return (z ** 2).sum(-1), logdet
 
     def log_prob(self, r, U):
         """Gaussian log-density of the residuals r (..., n) under the approximation."""

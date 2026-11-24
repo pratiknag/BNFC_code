@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Created by Pratik Nag, October 2026
-# ERA5 precipitation application: Sections 5.2-5.3 of the manuscript and Sections S7-S8 of the
+# ERA5 precipitation application: Sections 5.2-5.3 of the manuscript and Sections S6-S7 of the
 # supplement. Run from the repository root:
 #
 #   setsid nohup bash run_application.sh > logs/run_application.log 2>&1 < /dev/null &
@@ -8,7 +8,7 @@
 #   PYTHON        Python interpreter (default env/bin/python if present, else python)
 #   BATRAM_PYTHON interpreter of the transport map environment (default env_batram/bin/python)
 #   ERA5_DIR      folder with era5_precipitation_<year>/
-#                 (default ../FNO-DSTM-EnKF/datasets/precip_reanalysis_datasets)
+#                 (default era5/, written by src/python_scripts/download_era5.py)
 #   HMC_FACTORS   common factor copulas (default "exponential gamma pareto")
 #   FORCE=1       regenerate the data and refit every model. By default a data or fitting stage
 #                 is skipped when its output exists, so an interrupted run can be resumed.
@@ -29,14 +29,14 @@
 #      by 20 pSGLD weight samples; Gaussian loading copula (K = 25, 49) and gamma loading copula
 #   6. predictions given the 100 observed locations, held-out copula log score, paired comparison
 #      with BNFC (nonstat): results_M1_M2/application/application_precipitation_v2/comparison.csv
-#      (Tables 2 and S8)
+#      (Tables 2 and S8; supp_app_all_rows.tex)
 #   7. results_application/figures/: rows of Table 2 (application_table_rows.tex), calibration,
 #      Figure 2 (nugget 0.1 for the map only), Figure 3, Figures S8-S9, posterior summaries of
-#      Section S7 (bayes_insights.json) and the relation to the relief (topography_summary.json;
+#      Section S6 (bayes_insights.json) and the relation to the relief (topography_summary.json;
 #      ETOPO1 is downloaded if missing)
 #   8. complete data: BNFC (nonstat) with the Vecchia approximation (m = 30) on all 1,024
 #      locations, predictions on an 80 x 80 grid (results_application_full/dense/, Figure S10),
-#      and the timing benchmark of Table S9 (results_application_full/benchmark/)
+#      and the timing benchmark of Table S10 and the variance check of Table S9 (results_application_full/benchmark/)
 #   9. Bayesian transport map at the 100 observed locations (CPU, env_batram/; ERA5 column of
 #      Table S6): results_M1_M2/transport_map_application/comparison.csv
 #
@@ -183,6 +183,8 @@ run logs/app_compare.log $P $S/compare_M1_M2.py --main_dir $RES --base_dir $RESL
 # 7. tables and figures
 step "tables and figures"
 run logs/app_main_tables.log $P $S/make_main_tables.py --skip_simulations
+# Table S8 of the supplement (all models)
+run logs/app_supp_table.log $P $S/make_supp_app_all_table.py
 run logs/app_plots.log $P $S/plot_application.py --results_dir $RES --data_path $D --scale copula \
   --margin_path ${DF}models/F_inv-nonstat.pth
 runa logs/app_plots.log $P $S/plot_calibration.py --results_dir $RES \
@@ -215,6 +217,15 @@ if todo ${RESF}benchmark/vecchia_benchmark.csv; then
   step "Vecchia timing benchmark"
   run logs/app_vecchia_benchmark.log $P $S/heldout_loglik.py --benchmark_vecchia --scenarios $D \
     --out_dir ${RESF}benchmark/ --test_start "$N_TRAIN" --n_test_reps "$N_TEST" --K 500
+fi
+# Table S9: Vecchia variances and log-density error, with and without renormalization, for the
+# correlation function, range and nugget of BNFC (nonstat) (exponential)
+if todo ${RESF}benchmark/vecchia_renorm_check_exponential.csv; then
+  step "Vecchia renormalization check"
+  [[ "$DRY_RUN" == "1" ]] || mkdir -p ${RESF}benchmark
+  run logs/app_vecchia_renorm.log $P $S/vecchia_renorm_check.py \
+    --coords ${D}sample_copula_full-${N_TRAIN}.csv --params ${D}models/posterior_params_nonstat.pth \
+    --out ${RESF}benchmark/vecchia_renorm_check_exponential.csv
 fi
 
 # 9. Bayesian transport map (Katzfuss and Schafer) at the 100 observed locations, on CPU in its own

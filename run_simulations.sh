@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Created by Pratik Nag, October 2026
-# Simulation study: Section 5.1 of the manuscript and Section S6 of the supplement. Generates
+# Simulation study: Section 5.1 of the manuscript and Section S5 of the supplement. Generates
 # the data, fits every model, and writes every simulation table and figure. Run from the
 # repository root:
 #
@@ -26,8 +26,10 @@
 #
 # Outputs used in the manuscript and supplement (see README.md for the full list):
 #   results/simulation_table_rows.tex     Table 1 (make_main_tables.py)
-#   results/figures/                      Figure 1; Tables S2-S3; Figures S1-S5, S7
-#   results_n25/figures/                  sparse conditioning: Tables S4-S5; Figures S4-S6
+#   results/supp_sim_all_rows.tex         Table S2 (make_supp_sim_all_table.py)
+#   results/figures/                      Figure 1; Table S3; Figures S1-S5, S7
+#   results_n25/figures/                  sparse conditioning: Table S4, Table S5
+#                                         (summary_table_n25.tex); Figures S4-S6
 #   results_M1_M2/simulations/<scenario>/comparison.csv
 #                                         paired comparisons, all models (Table 1)
 #   results_M1_M2/transport_map/comparison.csv: Table S6 (simulation columns)
@@ -149,7 +151,7 @@ run logs/heldout_loglik.log $P $S/heldout_loglik.py --scenarios $SCENARIOS --out
 
 # ---------------------------------------------------------------------------
 # 5. tables and figures
-#    results/figures/: Table S2 (summary_table.tex), Figure 1 (logscore_differences.png),
+#    results/figures/: Table S2 (summary_table.tex: all models without PICP and MPIW), Figure 1 (logscore_differences.png),
 #    Figure S3 (heatmaps_*_rep2000.png); results_n25/figures/: Table S5, Figure S6;
 #    calibration: Tables S3-S4, Figures S4-S5; factor posterior against the true posterior:
 #    Figure S7 (factor_posterior.png); paired comparison of all models with BNFC (nonstat):
@@ -181,10 +183,13 @@ for D in $SCENARIOS; do
 done
 # rows of Table 1 of the manuscript: results/simulation_table_rows.tex
 run logs/main_tables.log $P $S/make_main_tables.py --skip_application
+# Table S2 (all models) and Table S5 (25 conditioning locations) of the supplement
+run logs/supp_tables.log $P $S/make_supp_sim_all_table.py
+run logs/supp_tables_n25.log $P $S/make_supp_n25_table.py
 
 # ---------------------------------------------------------------------------
 # 6. Bayesian transport map (Katzfuss and Schafer) at the observed locations, on CPU in its
-#    own environment (batram needs Python >= 3.10): Section S6.6 and Table S6,
+#    own environment (batram needs Python >= 3.10): Section S5.6 and Table S6,
 #    results_M1_M2/transport_map/{heldout_loglik,comparison}.csv; about 5 hours
 # ---------------------------------------------------------------------------
 if [[ ! -x $BATRAM_PYTHON ]]; then
@@ -196,7 +201,7 @@ elif todo results_M1_M2/transport_map/comparison.csv; then
 fi
 
 # ---------------------------------------------------------------------------
-# 7. tail flexibility figures of Section S3 (Figures S1-S2: zeta_plot.png, correlation_matrices.png)
+# 7. tail flexibility figures (Figures S1-S2: zeta_plot.png, correlation_matrices.png)
 # ---------------------------------------------------------------------------
 if todo results/figures/correlation_matrices.png; then
   step "tail flexibility figures"

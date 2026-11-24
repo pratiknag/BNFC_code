@@ -848,7 +848,8 @@ def train(args):
     # -------------------------
     N_train = len(train_loader.dataset)
     # Vecchia approximation of the Gaussian component (--vecchia m > 0)
-    vecchia = VecchiaFactor(coords.cpu().numpy(), args.vecchia, device) if args.vecchia > 0 else None
+    vecchia = (VecchiaFactor(coords.cpu().numpy(), args.vecchia, device, renormalize=args.vecchia_renorm)
+               if args.vecchia > 0 else None)
 
     def loss_fn(y_obs):
         return nested_mc_loss(y_obs, coords, loc, log_scale, neural_sampler, prior_sigma,
@@ -943,7 +944,8 @@ def train(args):
     print(f"best epoch {best_epoch}, -ELBO/N = {best_loss:.4f}, saved {model_name}")
     info = {"time_seconds": fit_seconds, "estimated": False, "epochs_run": epoch + 1,
             "best_epoch": best_epoch, "best_loss": best_loss, "seed": args.seed,
-            "n_sites": args.n, "vecchia_m": args.vecchia, "batch_size": args.batch_size,
+            "n_sites": args.n, "vecchia_m": args.vecchia, "vecchia_renorm": args.vecchia_renorm,
+            "batch_size": args.batch_size,
             "M1": args.M1, "M2": args.M2, "seconds_per_epoch": fit_seconds / (epoch + 1),
             "peak_gpu_memory_gb": (torch.cuda.max_memory_allocated() / 1e9
                                    if torch.cuda.is_available() else None)}
@@ -1029,6 +1031,9 @@ def main():
     parser.add_argument("--vecchia", type=int, default=0,
                         help="Vecchia approximation of the Gaussian component with this many "
                              "nearest neighbours (0 = exact)")
+    parser.add_argument("--vecchia_renorm", action="store_true",
+                        help="renormalize the Vecchia covariance (U U')^{-1} to unit diagonal, "
+                             "D^{-1} (U U')^{-1} D^{-1}, so that it is a correlation matrix")
 
     # Monte Carlo parameters
     parser.add_argument("--M1", type=int, default=100,

@@ -5,8 +5,8 @@ BAYESIAN NEURAL FACTOR COPULA MODEL FOR SPATIAL DATA: REPRODUCIBLE CODE
 This folder has the code that produces every numerical result, table and figure
 in the manuscript Bayesian Neural Factor Copula Model for Spatial Data and its
 Supplementary Material. It covers the simulation study (Section 5.1 of the
-manuscript, Section S6 of the supplement) and the ERA5 precipitation
-application (Sections 5.2-5.3, Sections S7-S8). Two shell scripts run the whole
+manuscript, Section S5 of the supplement) and the ERA5 precipitation
+application (Sections 5.2-5.3, Sections S6-S7). Two shell scripts run the whole
 workflow, from data generation to the final tables and figures.
 
 In the Bayesian neural factor copula (BNFC), the latent field is
@@ -129,10 +129,11 @@ Stages of run_simulations.sh
   5. Tables and figures.
      - plot_BNFC_results.py, plot_calibration.py and factor_posterior.py.
      - Paired comparisons with BNFC (nonstat) (compare_M1_M2.py).
-     - The rows of Table 1 (make_main_tables.py).
+     - The rows of Table 1 (make_main_tables.py) and the bodies of Tables S2
+       and S5 (make_supp_sim_all_table.py, make_supp_n25_table.py).
   6. Bayesian transport map at the observed locations
      (transport_map_baseline.py, CPU).
-  7. Tail-flexibility figures of Section S3 (Copula_tail_dependence.py).
+  7. Tail-flexibility Figures S1-S2 (Copula_tail_dependence.py).
 
 Stages of run_application.sh
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -155,11 +156,13 @@ Stages of run_application.sh
      configs/bnfc_application.conf. The Gaussian loading copula is fitted with
      K = 25 and 49; the gamma loading copula is also fitted.
   6. Predictions, held-out log scores and paired comparisons.
-  7. Tables and figures. These include the rows of Table 2. The ETOPO1 relief
+  7. Tables and figures. These include the rows of Table 2 and the body of
+     Table S8 (make_supp_app_all_table.py). The ETOPO1 relief
      used in Figure 3 is downloaded automatically from NOAA ERDDAP.
   8. Complete data. BNFC (nonstat) is fitted to all 1,024 locations with the
      Vecchia approximation (m = 30). The script then predicts on an 80 x 80
-     grid and runs the timing benchmark.
+     grid, runs the timing benchmark (Table S10) and checks the variances of
+     the Vecchia approximation (Table S9, vecchia_renorm_check.py).
   9. Bayesian transport map at the observed locations. The 2,000 most recent
      training days are used, because the map needs memory of order n*N^2, and
      the fit takes 100 Adam steps.
@@ -221,7 +224,7 @@ Supplementary Material
       Output file(s):
       results/figures/heatmaps_simulations_{gamma,signchange,mixgamma}_rep2000.png
   * Table S2: all simulation models
-      Output file(s): results/figures/summary_table.tex
+      Output file(s): results/supp_sim_all_rows.tex (make_supp_sim_all_table.py)
   * Figure S4, Table S3: calibration, 100 conditioning locations
       Output file(s): results/figures/calibration.png, calibration_table.tex
   * Table S4: calibration, 25 conditioning locations
@@ -231,7 +234,8 @@ Supplementary Material
       Output file(s): results/figures/pit_histograms.png,
       results_n25/figures/pit_histograms.png
   * Table S5, Figure S6: 25 conditioning locations
-      Output file(s): results_n25/figures/summary_table.tex,
+      Output file(s): results_n25/figures/summary_table_n25.tex
+      (make_supp_n25_table.py), results_n25/figures/
       heatmaps_simulations_mixgamma_rep2000.png
   * Table S6: Bayesian transport map
       Output file(s): assembled from results_M1_M2/transport_map/comparison.csv
@@ -243,21 +247,24 @@ Supplementary Material
       Output file(s): assembled from
       experiments/bnfc_sim/validation_summary.csv, selected.csv
   * Table S8: all ERA5 models
-      Output file(s): assembled from
-      results_M1_M2/application/application_precipitation_v2/comparison.csv,
-      the predictions.npz files (PICP, MPIW) and
-      application_precipitation_v2/models/*.json (fit times), as for Table 2
+      Output file(s): results_application/figures/supp_app_all_rows.tex
+      (make_supp_app_all_table.py), from the same files as Table 2
   * Figure S8: implied and empirical dependence
       Output file(s): results_application/figures/inference_dependence.png
   * Figure S9: factor over the test period
       Output file(s):
       results_application/figures/inference_factor_timeseries.png
-  * Table S9: computing times, exact and Vecchia
+  * Table S9: Vecchia variances and log-density error, with and without
+    renormalization
+      Output file(s):
+      results_application_full/benchmark/vecchia_renorm_check_exponential.csv
+      (vecchia_renorm_check.py)
+  * Table S10: computing times, exact and Vecchia
       Output file(s): results_application_full/benchmark/vecchia_benchmark.csv
   * Figure S10: complete-data predictions, 80 x 80 grid
       Output file(s): results_application_full/dense/map_dense_2024-07-02.png
 
-Some numbers quoted in the text of Sections 5.3 and S7 come from three summary
+Some numbers quoted in the text of Sections 5.3 and S6 come from three summary
 files in results_application/figures/: inference_summary.json,
 bayes_insights.json and topography_summary.json.
 
@@ -292,6 +299,9 @@ bayes_insights.json and topography_summary.json.
       |-- heldout_loglik.py          held-out copula log score; Vecchia timing benchmark
       |-- compare_M1_M2.py           paired comparisons with BNFC (nonstat)
       |-- make_main_tables.py        rows of Tables 1 and 2 of the manuscript
+      |-- make_supp_sim_all_table.py, make_supp_n25_table.py, make_supp_app_all_table.py
+      |                              bodies of Tables S2, S5 and S8 of the supplement
+      |-- vecchia_renorm_check.py    Vecchia variances and log-density error (Table S9)
       |-- plot_BNFC_results.py, plot_calibration.py, factor_posterior.py   simulation tables and figures
       |-- Copula_tail_dependence.py  tail flexibility (Figures S1-S2)
       |-- plot_application.py, plot_application_nugget_map.py, application_bayes_insights.py,

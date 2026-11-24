@@ -200,7 +200,7 @@ def benchmark_vecchia(args):
         del L
         for m in args.vecchia_m:
             sync(); t0 = time.time()
-            vf = VecchiaFactor(coords, m, device)
+            vf = VecchiaFactor(coords, m, device, renormalize=args.vecchia_renorm)
             build = time.time() - t0
             U = vf.factor(kern[0], kern[1], kern[2], dtype=DT)
             approx = log_copula(u, G, logp, None, None, vecchia=(vf, U))
@@ -251,7 +251,7 @@ def benchmark_vecchia(args):
             nug = torch.tensor(0.0, device=device, requires_grad=True)
             loc_ = torch.tensor([0.0, math.log(2.0)], device=device, requires_grad=True)
             lsc = torch.full((2,), -5.0, device=device, requires_grad=True)
-            vf = VecchiaFactor(coords, m, device) if m > 0 else None
+            vf = VecchiaFactor(coords, m, device, renormalize=args.vecchia_renorm) if m > 0 else None
             row = {"n": len(coords), "m": m}
             try:
                 times = []
@@ -337,6 +337,9 @@ def main():
                         help="compare exact and Vecchia evaluation of the BNFC (nonstat) copula "
                              "density of the first scenario (see benchmark_vecchia)")
     parser.add_argument("--vecchia_m", type=int, nargs="+", default=[10, 20, 30])
+    parser.add_argument("--vecchia_renorm", action="store_true",
+                        help="renormalize the Vecchia covariance to a correlation matrix "
+                             "D^{-1}(UU')^{-1}D^{-1} (utils.VecchiaFactor)")
     parser.add_argument("--grids", type=int, nargs="+", default=[16, 24, 32, 48, 64, 96],
                         help="benchmark: grids of g x g locations")
     parser.add_argument("--n_bench", type=int, default=5,
@@ -380,7 +383,7 @@ def main():
                     cov_params = hmc_cov_params(gc)
                 if model != "tcopula":
                     if args.vecchia > 0:
-                        vf = VecchiaFactor(coords, args.vecchia, device)
+                        vf = VecchiaFactor(coords, args.vecchia, device, renormalize=args.vecchia_renorm)
                         U = (vf.factor("fixed", dtype=DT) if cov_params is None else
                              vf.factor(cov_params[2], cov_params[0], cov_params[1], dtype=DT))
                         L, logdet, vec = None, None, (vf, U)

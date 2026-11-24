@@ -147,19 +147,25 @@ def log_copula(u, b, q, Sigma, chunk=2000):
 # =========================
 # Unconstrained parameters: z = (beta (K), log sigma_beta, log kappa, log range, logit nugget)
 # =========================
-def unpack(z, K):
-    return (z[:K], torch.exp(z[K]), torch.exp(z[K + 1]), torch.exp(z[K + 2]),
-            torch.sigmoid(z[K + 3]))
+# With standardized=True, z[:K] holds beta * sqrt(kappa), the loading of the standardized
+# gamma factor (H - kappa) / sqrt(kappa). The copula depends on beta and kappa mainly through
+# this product, so the raw coordinates have a curved beta-kappa ridge that NUTS mixes poorly
+# along (the first ERA5 fit drifted from kappa 15 to 520, min ESS 4). The prior and the
+# posterior are unchanged: the Jacobian -K/2 log kappa of beta = z[:K] / sqrt(kappa) is added.
+def unpack(z, K, standardized=False):
+    kappa = torch.exp(z[K + 1])
+    beta = z[:K] / torch.sqrt(kappa) if standardized else z[:K]
+    return (beta, torch.exp(z[K]), kappa, torch.exp(z[K + 2]), torch.sigmoid(z[K + 3]))
 
 
-def make_potential(u, coords, Psi, M, fixed=None):
+def make_potential(u, coords, Psi, M, fixed=None, standardized=False):
     """fixed = (range, nugget) holds the Gaussian component fixed; their coordinates of z
     then only carry their prior."""
     K = Psi.shape[1]
 
     def potential(params):
         z = params["z"]
-        beta, sb, kappa, ls, nug = unpack(z, K)
+        beta, sb, kappa, ls, nug = unpack(z, K, standardized)
         if fixed is not None:
             ls, nug = fixed
         loglik = log_copula(u, Psi @ beta, nodes(kappa, M), gaussian_component(coords, ls, nug)).sum()
@@ -167,6 +173,8 @@ def make_potential(u, coords, Psi, M, fixed=None):
                     - 0.5 * sb ** 2 / 4.0 + z[K]                          # HalfNormal(2) + Jacobian
                     + torch.log(kappa) - 0.5 * kappa + z[K + 1]           # Ga(2, 0.5) + Jacobian
                     - 0.5 * (z[K + 2] ** 2 + z[K + 3] ** 2) / 9.0)
+        if standardized:
+            logprior = logprior - 0.5 * K * z[K + 1]                       # Jacobian of beta(z)
         return -(loglik + logprior)
 
     return potential
@@ -181,7 +189,8 @@ def fit(args):
     K = Psi.shape[1]
     fixed = ((torch.tensor(args.init_lengthscale, dtype=DT, device=device),
               torch.tensor(args.init_nugget, dtype=DT, device=device)) if args.fix_cov else None)
-    potential = make_potential(u, c, Psi, args.M, fixed)
+    std = args.param == "standardized"
+    potential = make_potential(u, c, Psi, args.M, fixed, std)
     N = u.shape[0]
     print(f"{args.data_path}: N={N}, n={c.shape[0]}, K={K}, M={args.M}"
           + (f", Gaussian component fixed (range {args.init_lengthscale}, nugget {args.init_nugget})"
@@ -189,18 +198,18 @@ def fit(args):
 
     t0 = time.time()
     # start from a positive constant loading (b = 0 is a stationary point)
-    z = torch.cat([torch.full((K,), 0.3, dtype=DT), torch.tensor(
+    z = torch.cat([torch.full((K,), 0.3 * (math.sqrt(2.0) if std else 1.0), dtype=DT), torch.tensor(
         [0.0, math.log(2.0), math.log(args.init_lengthscale),
          math.log(args.init_nugget / (1 - args.init_nugget))], dtype=DT)]).to(device)
     z.requires_grad_(True)
-    opt = torch.optim.Adam([z], lr=0.02)
+    opt = torch.optim.Adam([z], lr=args.map_lr)
     for it in range(args.map_steps):
         opt.zero_grad()
         loss = potential({"z": z})
         loss.backward()
         opt.step()
         if (it + 1) % 100 == 0:
-            _, sb, kp, ls, ng = unpack(z.detach(), K)
+            _, sb, kp, ls, ng = unpack(z.detach(), K, std)
             print(f"  mode search {it + 1}: -log post/N {loss.item() / N:.4f}, kappa {kp:.3f}, "
                   f"range {ls:.4f}, nugget {ng:.4f}")
     z0 = z.detach().clone()
@@ -213,15 +222,18 @@ def fit(args):
     mcmc.run()
     elapsed = time.time() - t0
     zs = mcmc.get_samples()["z"].cpu()
+    # save the raw draws first, so that a failure below does not lose the chain
+    torch.save({"z": zs, "mode": z0.cpu(), "param": args.param, "K": K, "time_seconds": elapsed},
+               posterior_path(args.data_path, "pth").replace(".pth", "-raw.pth"))
     diag = mcmc.diagnostics()["z"]
-    beta = zs[:, :K]
+    beta = zs[:, :K] / torch.sqrt(torch.exp(zs[:, K + 1:K + 2])) if std else zs[:, :K]
     sb, kappa, ls, nug = (torch.exp(zs[:, K]), torch.exp(zs[:, K + 1]), torch.exp(zs[:, K + 2]),
                           torch.sigmoid(zs[:, K + 3]))
     if fixed is not None:
         ls, nug = torch.full_like(ls, args.init_lengthscale), torch.full_like(nug, args.init_nugget)
     os.makedirs(os.path.join(args.data_path, "models"), exist_ok=True)
     torch.save({"beta": beta, "sigma_beta": sb, "kappa": kappa, "lengthscale": ls, "nugget": nug,
-                "basis_grid": args.basis_grid, "M": args.M, "mode": z0.cpu()},
+                "basis_grid": args.basis_grid, "M": args.M, "mode": z0.cpu(), "param": args.param},
                posterior_path(args.data_path, "pth"))
     summ = {"time_seconds": elapsed, "K": K, "N": N, "M": args.M,
             "min_ess": float(diag["n_eff"].min()), "max_rhat": float(diag["r_hat"].max()),
@@ -366,6 +378,10 @@ def main():
     f.add_argument("--init_lengthscale", type=float, default=0.135)
     f.add_argument("--init_nugget", type=float, default=0.057)
     f.add_argument("--M", type=int, default=100, help="factor quantile nodes")
+    f.add_argument("--param", choices=["raw", "standardized"], default="raw",
+                   help="NUTS coordinates of the loading: beta (raw) or beta * sqrt(kappa) "
+                        "(standardized; same posterior, better geometry)")
+    f.add_argument("--map_lr", type=float, default=0.02, help="Adam step of the mode search")
     f.add_argument("--fix_cov", action="store_true",
                    help="hold the range and nugget at --init_lengthscale/--init_nugget "
                         "(the simulations: 0.1 and 1e-4, as for the other models)")

@@ -5,6 +5,10 @@
 </p>
 
 <p align="center">
+  <a href="http://arxiv.org/abs/2611.36610"><img src="https://img.shields.io/badge/arXiv-2611.36610-b31b1b.svg" alt="arXiv"></a>
+</p>
+
+<p align="center">
   <img alt="Python" src="https://img.shields.io/badge/python-3.9-3776AB?logo=python&logoColor=white">
   <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-2.7-EE4C2C?logo=pytorch&logoColor=white">
   <img alt="Pyro" src="https://img.shields.io/badge/Pyro-HMC%2FNUTS-FECD08">
